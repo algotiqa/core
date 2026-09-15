@@ -1,7 +1,8 @@
 # core
 
-Core library with common functionalities for micro services
+Core library with common functionalities for microservices.
 
+**Note:** the main documentation of the platform is located [HERE](https://github.com/algotiqa/docs).
 
 ## License
 
