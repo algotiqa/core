@@ -36,7 +36,7 @@ func (e AppError) Error() string {
 func NewBadRequestError(message string, params ...any) error {
 	return AppError {
 		Code:    http.StatusBadRequest,
-		Message: sprintf(message, params),
+		Message: sprintf(message, params...),
 	}
 }
 
@@ -45,7 +45,7 @@ func NewBadRequestError(message string, params ...any) error {
 func NewForbiddenError(message string, params ...any) error {
 	return AppError {
 		Code:    http.StatusForbidden,
-		Message: sprintf(message, params),
+		Message: sprintf(message, params...),
 	}
 }
 
@@ -54,7 +54,7 @@ func NewForbiddenError(message string, params ...any) error {
 func NewNotFoundError(message string, params ...any) error {
 	return AppError {
 		Code:    http.StatusNotFound,
-		Message: sprintf(message, params),
+		Message: sprintf(message, params...),
 	}
 }
 
@@ -63,7 +63,7 @@ func NewNotFoundError(message string, params ...any) error {
 func NewUnprocessableEntityError(message string, params ...any) error {
 	return AppError {
 		Code:    http.StatusUnprocessableEntity,
-		Message: sprintf(message, params),
+		Message: sprintf(message, params...),
 	}
 }
 
@@ -72,7 +72,7 @@ func NewUnprocessableEntityError(message string, params ...any) error {
 func NewServerError(message string, params ...any) error {
 	return AppError {
 		Code:    http.StatusInternalServerError,
-		Message: sprintf(message, params),
+		Message: sprintf(message, params...),
 	}
 }
 
@@ -81,7 +81,7 @@ func NewServerError(message string, params ...any) error {
 func NewServiceUnavailableError(message string, params ...any) error {
 	return AppError {
 		Code:    http.StatusServiceUnavailable,
-		Message: sprintf(message, params),
+		Message: sprintf(message, params...),
 	}
 }
 
@@ -151,7 +151,7 @@ func writeError(c *gin.Context, errorCode int, errorMessage string) {
 //=============================================================================
 
 func sprintf(message string, params ...any) string {
-	if params != nil {
+	if len(params) > 0 {
 		message = fmt.Sprintf(message, params...)
 	}
 
