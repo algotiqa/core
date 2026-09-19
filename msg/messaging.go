@@ -96,6 +96,10 @@ func InitMessaging(cfg *core.Messaging) {
 	createQueue(QuAllToEvent)
 	bindQueue(ExEvent, QuAllToEvent)
 
+	createExchange(ExPortfolio)
+	createQueue(QuPortfolioToInternal)
+	bindQueue(ExPortfolio, QuPortfolioToInternal)
+
 	//--- Create spooler (here, because the channel must be ready)
 
 	spooler,err = NewJournalSpooler(config.QueueSize, config.CompactMessages)

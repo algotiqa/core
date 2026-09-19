@@ -47,6 +47,10 @@ const (
 	//--- Queue: Event store
 
 	SourceEvent          = "event"
+
+	//--- Queue: Portfolio trader
+
+	SourceAllocationJob  = "allocation-job"
 )
 
 //=============================================================================
@@ -70,6 +74,9 @@ const (
 
 	ExEvent                = "algotiqa.event"
 	QuAllToEvent           = "algotiqa.all:event"
+
+	ExPortfolio            = "algotiqa.portfolio"
+	QuPortfolioToInternal  = "algotiqa.portfolio:internal"
 )
 
 //=============================================================================

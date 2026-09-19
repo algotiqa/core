@@ -8,7 +8,7 @@ require (
 	github.com/go-playground/validator/v10 v10.30.4
 	github.com/go-sql-driver/mysql v1.10.1 // indirect
 	github.com/google/uuid v1.6.0
-	github.com/rabbitmq/amqp091-go v1.14.0
+	github.com/rabbitmq/amqp091-go v1.15.0
 	github.com/samber/slog-gin v1.21.1
 	github.com/spf13/viper v1.21.0
 	gorm.io/driver/mysql v1.6.0
