@@ -127,6 +127,13 @@ func SendMessage(exchange string, source string, msgType int, entity any, tx *go
 		return fmt.Errorf("error marshalling entity: %w", err)
 	}
 
+	if len(body) > compressThreshold {
+		body, err = compressEntity(body)
+		if err != nil {
+			return fmt.Errorf("error compressing entity: %w", err)
+		}
+	}
+
 	message := &Message{
 		Source: source,
 		Type  : msgType,
@@ -166,6 +173,19 @@ func ReceiveMessages(queue string, handler func(m *Message) bool) {
 					slog.Error("ReceiveMessages: Cannot reject message!", "error", err.Error())
 				}
 				continue
+			}
+
+			if isCompressed(msg.Entity) {
+				msg.Entity, err = decompressEntity(msg.Entity)
+
+				if err != nil {
+					slog.Error("ReceiveMessages: Error decompressing entity. Rejecting.", "error", err.Error())
+					err = d.Reject(false)
+					if err != nil {
+						slog.Error("ReceiveMessages: Cannot reject message!", "error", err.Error())
+					}
+					continue
+				}
 			}
 
 			if handler(&msg) {

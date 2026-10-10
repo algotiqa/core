@@ -84,7 +84,7 @@ const (
 type Message struct {
 	Source string
 	Type   int
-	Entity []byte
+	Entity []byte   `gorm:"type:LONGBLOB"`
 }
 
 //=============================================================================
