@@ -20,6 +20,7 @@ import (
 	"github.com/algotiqa/core"
 	"github.com/algotiqa/core/auth/role"
 	"github.com/algotiqa/core/req"
+	"github.com/algotiqa/core/ws"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gin-gonic/gin"
 )
@@ -49,6 +50,10 @@ type userToken struct {
 }
 
 //=============================================================================
+//===
+//=== OidcController
+//===
+//=============================================================================
 
 func NewOidcController(authority string, client *http.Client, logger *slog.Logger, config any) *OidcController {
 	ccontext, provider := createContextAndProvider(client, authority)
@@ -70,61 +75,52 @@ func NewOidcController(authority string, client *http.Client, logger *slog.Logge
 
 //=============================================================================
 
-func (oc *OidcController) Secure(h RestService, roles []role.Role) func(c *gin.Context) {
+func (oc *OidcController) Secure(h RestService, roles []role.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		rawAccessToken := c.Request.Header.Get("Authorization")
-		onBehalfOf := c.Request.Header.Get(req.OnBehalfOf)
-
-		tokens := strings.Split(rawAccessToken, " ")
-		if len(tokens) != 2 {
-			req.ReturnUnauthorizedError(c, "Authorisation failed due to a bad header")
-			return
+    	ctx := oc.createContext(c, roles)
+		if ctx != nil {
+			h(ctx)
 		}
-
-		idToken, err := oc.verifier.Verify(*oc.context, tokens[1])
-		if err != nil {
-			req.ReturnUnauthorizedError(c, "Authorisation failed while verifying the token: "+err.Error())
-			return
-		}
-
-		var ut userToken
-		if err := idToken.Claims(&ut); err != nil {
-			req.ReturnUnauthorizedError(c, "Authorization failed while getting claims: "+err.Error())
-			return
-		}
-
-		us := buildUserSession(&ut, idToken, onBehalfOf)
-
-		if !us.IsUserInRole(roles) {
-			req.ReturnForbiddenError(c, "User not allowed to access this API: "+us.Username)
-			return
-		}
-
-		ctx := &Context{
-			Gin:     c,
-			Session: us,
-			Log:     oc.createLogger(us, c),
-			Config:  oc.config,
-			Token:   tokens[1],
-		}
-
-		h(ctx)
 	}
 }
 
 //=============================================================================
 
-func (oc *OidcController) createLogger(us *UserSession, c *gin.Context) *slog.Logger {
-	return oc.logger.With(
-		slog.String("client", c.ClientIP()),
-		slog.String("username", us.Username),
-	).WithGroup("data")
+func (oc *OidcController) SecureWS(h RestService, roles []role.Role, hub *ws.Hub) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if token := getWebSocketToken(c); token != "" {
+			c.Request.Header.Set("Authorization", "Bearer "+token)
+		}
+
+		ctx := oc.createContext(c, roles)
+		if ctx == nil {
+			return
+		}
+
+		conn, err := ws.WebSocketUpgrader.Upgrade(c.Writer, c.Request, nil)
+		if err != nil {
+			req.ReturnExpectationFailedError(c, "Cannot upgrade to a websocket connection: "+err.Error())
+			return
+		}
+
+		ws.StartNewClient(ctx.Session.Username, conn, ctx.Session.Expiry, hub)
+		h(ctx)
+	}
 }
 
 //=============================================================================
 //===
 //=== Private methods
 //===
+//=============================================================================
+
+func (oc *OidcController) createLogger(us *UserSession, c *gin.Context) *slog.Logger {
+	return oc.logger.With(
+		slog.String("client",   c.ClientIP()),
+		slog.String("username", us.Username),
+	).WithGroup("data")
+}
+
 //=============================================================================
 
 func createContextAndProvider(client *http.Client, authority string) (context.Context, *oidc.Provider){
@@ -193,6 +189,64 @@ func buildRoleMap(ut *userToken) map[role.Role]any {
 	}
 
 	return userRoles
+}
+
+//=============================================================================
+
+func (oc *OidcController) createContext(c *gin.Context, roles []role.Role) *Context {
+	rawAccessToken := c.Request.Header.Get("Authorization")
+	onBehalfOf     := c.Request.Header.Get(req.OnBehalfOf)
+
+	tokens := strings.Split(rawAccessToken, " ")
+	if len(tokens) != 2 {
+		req.ReturnUnauthorizedError(c, "Authorisation failed due to a bad header")
+		return nil
+	}
+
+	idToken, err := oc.verifier.Verify(*oc.context, tokens[1])
+	if err != nil {
+		req.ReturnUnauthorizedError(c, "Authorisation failed while verifying the token: "+err.Error())
+		return nil
+	}
+
+	var ut userToken
+	if err = idToken.Claims(&ut); err != nil {
+		req.ReturnUnauthorizedError(c, "Authorization failed while getting claims: "+err.Error())
+		return nil
+	}
+
+	us := buildUserSession(&ut, idToken, onBehalfOf)
+
+	if !us.IsUserInRole(roles) {
+		req.ReturnForbiddenError(c, "User not allowed to access this API: "+us.Username)
+		return nil
+	}
+
+	ctx := &Context{
+		Gin    : c,
+		Session: us,
+		Log    : oc.createLogger(us, c),
+		Config : oc.config,
+		Token  : tokens[1],
+	}
+
+	return ctx
+}
+
+//=============================================================================
+//=== WebSocket specific
+//=============================================================================
+
+func getWebSocketToken(c *gin.Context) string {
+	protocols := strings.Split(c.GetHeader("Sec-WebSocket-Protocol"), ",")
+
+	for i := 0; i < len(protocols)-1; i++ {
+		if strings.TrimSpace(protocols[i]) == "access_token" {
+			return strings.TrimSpace(protocols[i+1])
+		}
+	}
+
+	return ""
 }
 
 //=============================================================================

@@ -106,6 +106,12 @@ func ReturnUnauthorizedError(c *gin.Context, message string) {
 
 //=============================================================================
 
+func ReturnExpectationFailedError(c *gin.Context, message string) {
+	writeError(c, http.StatusExpectationFailed, message)
+}
+
+//=============================================================================
+
 func ReturnForbiddenError(c *gin.Context, message string) {
 	writeError(c, http.StatusForbidden, message)
 }
